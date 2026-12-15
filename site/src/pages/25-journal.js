@@ -178,7 +178,7 @@ const realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(
 /* photos (26/11): Paul's photos between paragraphs come from the CMS library
    (R2, MEDIA_URL) and use the photo-post figure style (.post__fig) */
 const { MEDIA_URL } = require('../lib/media.js');
-const postBody = md => renderRich(md || '', { photos: true, mediaUrl: MEDIA_URL, sizes: '(max-width: 767px) 92vw, 68ch' })
+const postBody = md => renderRich(md || '', { photos: true, tables: true, mediaUrl: MEDIA_URL, sizes: '(max-width: 767px) 92vw, 68ch' })
   .replace(/<h2>(.*?)<\/h2>/g, (_, h) => `<h2 data-reveal>${h.replace(/<em>(.*?)<\/em>/g, '<span class="gold it">$1</span>')}</h2>`)
   .replace(/<blockquote>/g, '<blockquote class="post__quote" data-reveal>')
   .replace(/<figure>/g, '<figure class="post__fig" data-reveal="card">');

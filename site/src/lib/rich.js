@@ -8,6 +8,9 @@
    media/<site>/<id>.<webp|jpg>?w=<widths>&size=<W>x<H> (the key only, the
    photo domain is added here from mediaUrl) or a photo already on the web
    (/path, https://...).
+   Tables (only when the caller passes { tables: true }): consecutive lines
+   starting with | (header row, separator row like |---|---|, and body rows;
+   use \| for a literal pipe inside a cell).
    COPY of dmi-cms shared/rich.ts (the CMS preview uses the same code).
    Change it there first, then copy here.
    ============================================================ */
@@ -74,16 +77,79 @@ function renderPhoto(p, o) {
   return `<figure><div class="media" style="aspect-ratio:${m.w} / ${m.h}"><picture><img src="${url(main)}" srcset="${srcset}" sizes="${esc(o.sizes || '100vw')}" width="${m.w}" height="${m.h}" alt="${alt}" loading="lazy" decoding="async"></picture></div>${cap}</figure>`;
 }
 
-function blocks(src, photos = false) {
+/* ---------- Bảng ---------- */
+const SEP_CELL = /^:?-+:?$/;
+
+function tableRow(line) {
+  const t = line.trim();
+  if (!t.startsWith('|')) return null;
+  const cells = [];
+  let cur = '';
+  let endedPipe = true;
+  for (let i = 1; i < t.length; i++) {
+    if (t[i] === '\\' && t[i + 1] === '|') {
+      cur += '|';
+      i++;
+      endedPipe = false;
+    } else if (t[i] === '|') {
+      cells.push(cur.trim());
+      cur = '';
+      endedPipe = true;
+    } else {
+      cur += t[i];
+      endedPipe = false;
+    }
+  }
+  if (!endedPipe) cells.push(cur.trim());
+  return cells.length ? cells : null;
+}
+
+function isSepRow(cells) {
+  return cells.length > 0 && cells.every((c) => SEP_CELL.test(c));
+}
+
+function renderTable(head, rows) {
+  const th = head.map((c) => `<th>${inline(c)}</th>`).join('');
+  const thead = `<thead><tr>${th}</tr></thead>`;
+  if (!rows.length) return `<div class="table"><table>\n${thead}\n</table></div>`;
+  const body = rows.map((r) => {
+    const tds = head.map((_, i) => `<td>${inline(r[i] ?? '')}</td>`).join('');
+    return `<tr>${tds}</tr>`;
+  }).join('\n');
+  return `<div class="table"><table>\n${thead}\n<tbody>\n${body}\n</tbody>\n</table></div>`;
+}
+
+function blocks(src, photos = false, tables = false) {
   const out = [];
   let cur = null;
   const push = (kind, line) => {
     if (!cur || cur.kind !== kind || kind === 'h2' || kind === 'h3') { cur = { kind, lines: [] }; out.push(cur); }
     cur.lines.push(line);
   };
-  for (const raw of src.replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.trimEnd();
+  const lines = src.replace(/\r\n?/g, '\n').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trimEnd();
     if (!line.trim()) { cur = null; continue; }
+    if (tables) {
+      const head = tableRow(line);
+      const sep = head && i + 1 < lines.length ? tableRow(lines[i + 1].trimEnd()) : null;
+      if (head && sep && isSepRow(sep)) {
+        const rows = [];
+        i += 2;
+        while (i < lines.length) {
+          const rowLine = lines[i].trimEnd();
+          if (!rowLine.trim()) break;
+          const row = tableRow(rowLine);
+          if (!row) break;
+          rows.push(row);
+          i++;
+        }
+        i--;
+        out.push({ kind: 'table', head, rows });
+        cur = null;
+        continue;
+      }
+    }
     let m;
     const photo = photos ? photoOf(line) : null;
     if (photo) { out.push({ kind: 'img', photo }); cur = null; }
@@ -99,8 +165,9 @@ function blocks(src, photos = false) {
 
 function renderRich(src, o = {}) {
   if (typeof src !== 'string' || !src.trim()) return '';
-  return blocks(src, o.photos === true).map((b) => {
+  return blocks(src, o.photos === true, o.tables === true).map((b) => {
     if (b.kind === 'img') return renderPhoto(b.photo, o);
+    if (b.kind === 'table') return renderTable(b.head, b.rows);
     const lines = b.lines.map(inline);
     switch (b.kind) {
       case 'h2': return `<h2>${lines[0]}</h2>`;
@@ -116,6 +183,15 @@ function renderRich(src, o = {}) {
 function richIssues(src, o = {}) {
   if (typeof src !== 'string') return [];
   const out = [];
+  if (o.tables === true) {
+    for (const b of blocks(src, o.photos === true, true)) {
+      if (b.kind !== 'table') continue;
+      const m = b.head.length;
+      for (const r of b.rows) {
+        if (r.length !== m) out.push({ message: `A table row has ${r.length} cells but the header has ${m}. Check the | marks.` });
+      }
+    }
+  }
   if (o.photos === true) {
     // Dòng ảnh kiểm riêng (alt, địa chỉ) và không bị coi là link
     src = src.replace(/\r\n?/g, '\n').split('\n').filter((line) => {

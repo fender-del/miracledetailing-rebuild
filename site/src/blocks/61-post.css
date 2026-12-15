@@ -89,6 +89,13 @@
 .post__fig figcaption{margin-top:12px;font-size:.8125rem;letter-spacing:.04em;color:var(--muted)}
 /* a CMS photo that is already on the site (plain <img>, no sizes) */
 .post__fig>img{display:block;width:100%;height:auto;border-radius:var(--r-lg)}
+/* tables (CMS Journal posts) */
+.post__col .table{margin-top:1.8em;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--r)}
+.post__col .table table{width:100%;border-collapse:collapse;font-size:.9375rem;line-height:1.5;font-variant-numeric:tabular-nums}
+.post__col .table th,.post__col .table td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--gold-a12)}
+.post__col .table th{font-family:var(--f);font-weight:500;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);background:var(--gold-a12);border-bottom:1px solid var(--gold)}
+.post__col .table td{color:var(--text)}
+.post__col .table td strong{color:var(--white);font-weight:500}
 .post__duo{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,24px);margin-top:2.2em}
 .post__duo .post__fig{margin:0}
 .post__col .post__duo{margin-top:2.2em}
